@@ -1,0 +1,79 @@
+name: AxeL Beatss Android Release
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: axel-beatss-android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-android:
+    name: Build Android APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Setup Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
+
+      - name: Accept Android SDK licenses
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
+
+      - name: Install Flutter dependencies
+        run: flutter pub get
+
+      - name: Install Rust Bridge code generator
+        run: cargo install flutter_rust_bridge_codegen --version 2.12.0 --locked
+
+      - name: Regenerate Rust Bridge
+        run: flutter_rust_bridge_codegen generate
+
+      - name: Check Rust source
+        run: cargo check --manifest-path rust/Cargo.toml
+
+      - name: Check Flutter source
+        run: flutter analyze --no-fatal-infos
+
+      - name: Build release APK
+        run: flutter build apk --release
+
+      - name: Verify APK output
+        shell: bash
+        run: |
+          set -e
+          APK_DIR="build/app/outputs/flutter-apk"
+          echo "APK files:"
+          find "$APK_DIR" -maxdepth 1 -name '*.apk' -type f -print
+          test -n "$(find "$APK_DIR" -maxdepth 1 -name '*.apk' -type f -print -quit)"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: AxeL-Beatss-Android-APK
+          path: build/app/outputs/flutter-apk/*.apk
+          if-no-files-found: error
+          retention-days: 14
