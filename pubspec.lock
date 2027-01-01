@@ -1380,7 +1380,7 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "3.1.2"
-  rust_lib_streambeats:
+  rust_lib_axel_beatss:
     dependency: "direct main"
     description:
       path: rust_builder

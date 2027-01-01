@@ -1,0 +1,32 @@
+AxeL Beatss Android build audit
+
+Static checks completed:
+- Android app Gradle script uses the modern `packaging {}` DSL; Kotlin JVM target remains explicitly set to Java 11.
+- Source ZIP integrity passed.
+- GitHub Actions workflow YAML parsed successfully.
+- Android package ID and namespace remain com.axelmusic.player.
+- Flutter package remains axel_beatss.
+- Rust bridge package remains rust_lib_axel_beatss.
+- pubspec.lock and rust/Cargo.lock package entries were aligned with the renamed packages.
+- Rust flutter_rust_bridge exported symbol prefix was aligned with the Dart FFI bindings.
+- Flutter lockfile minimum is Flutter 3.44.0; workflow pins Flutter 3.44.9.
+- Android Gradle configuration remains AGP 8.9.1 / Gradle 8.14 / Kotlin 2.1.0.
+- Workflow now installs Gradle 8.14 and generates/verifies the missing Gradle Wrapper
+  after Flutter dependency resolution, before invoking the Android build.
+- Cargokit Android build tooling contains an NDK installation path for the configured
+  Flutter NDK version.
+- Workflow includes locked Flutter dependency resolution, Flutter analysis, Rust check,
+  release APK build, APK signature verification, SHA-256 output, and artifact upload.
+- No stale rust_lib_streambeats or frbgen_streambeats identifiers remain in the
+  Flutter/Rust runtime package and generated FFI files checked.
+
+Not verified in this environment:
+- flutter pub get --enforce-lockfile
+- flutter analyze
+- cargo check --locked
+- flutter build apk --release
+- APK installation/runtime behavior
+
+Reason: Flutter, Dart, Android SDK, Rust/Cargo, and Gradle are not installed in this
+execution container. Therefore this is a statically audited source/workflow revision,
+NOT a build-verified release and does NOT contain an APK.

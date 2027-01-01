@@ -96,7 +96,7 @@ android {
     }
 
     // To reduce the size of the APK, since from AGP 8.0.0 the default value of useLegacyPackaging is false.
-     packagingOptions {
+    packaging {
         jniLibs {
             useLegacyPackaging = true
         }

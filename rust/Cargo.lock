@@ -1493,7 +1493,7 @@ dependencies = [
 ]
 
 [[package]]
-name = "rust_lib_streambeats"
+name = "rust_lib_axel_beatss"
 version = "0.1.0"
 dependencies = [
  "anyhow",
