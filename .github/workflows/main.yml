@@ -1,4 +1,3 @@
-
 name: AxeL Beatss Android Build
 
 on:
@@ -32,11 +31,11 @@ jobs:
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@v3
-        with:
-          packages: |
-            platform-tools
-            platforms;android-36
-            build-tools;36.0.0
+
+      - name: Install Android SDK packages
+        run: |
+          set -euo pipefail
+          sdkmanager --install "platform-tools" "platforms;android-36" "build-tools;36.0.0"
 
       - name: Set up Rust
         uses: dtolnay/rust-toolchain@stable
@@ -68,9 +67,11 @@ jobs:
       - name: Accept Android SDK licenses
         run: yes | sdkmanager --licenses
 
-      - name: Install Flutter dependencies
-        run: flutter pub get
+      - name: Install Flutter dependencies from lockfile
+        run: flutter pub get --enforce-lockfile
 
+      # The source archive intentionally omits Gradle wrapper binaries via .gitignore.
+      # Generate a matching wrapper in the runner before Flutter invokes Gradle.
       - name: Generate Android Gradle Wrapper
         working-directory: android
         run: gradle wrapper --gradle-version 8.14 --distribution-type all
@@ -82,24 +83,39 @@ jobs:
           test -s gradle/wrapper/gradle-wrapper.jar
           ./gradlew --version
 
-      - name: Analyze Flutter source
+      - name: Analyze Dart and Flutter source
         run: flutter analyze --no-pub
 
       - name: Check Rust source
-        run: cargo check --manifest-path rust/Cargo.toml
+        run: cargo check --manifest-path rust/Cargo.toml --locked
 
-      - name: Build release APK
+      - name: Build release APKs
         run: flutter build apk --release
 
-      - name: Verify APK
+      - name: Verify APK files and signatures
         shell: bash
         run: |
           set -euo pipefail
           APK_DIR="build/app/outputs/flutter-apk"
-          find "$APK_DIR" -maxdepth 1 -type f -name '*.apk' -print
-          test -n "$(find "$APK_DIR" -maxdepth 1 -type f -name '*.apk' -print -quit)"
+          mapfile -t APKS < <(find "$APK_DIR" -maxdepth 1 -type f -name '*.apk' -print | sort)
+          if [ "${#APKS[@]}" -eq 0 ]; then
+            echo "ERROR: No APK files were generated."
+            exit 1
+          fi
+          BUILD_TOOLS="${ANDROID_HOME}/build-tools"
+          APKSIGNER="$(find "$BUILD_TOOLS" -type f -name apksigner | sort -V | tail -n 1)"
+          if [ -z "$APKSIGNER" ]; then
+            echo "ERROR: apksigner was not found in Android SDK build-tools."
+            exit 1
+          fi
+          for apk in "${APKS[@]}"; do
+            echo "Checking: $apk"
+            test -s "$apk"
+            "$APKSIGNER" verify --verbose "$apk"
+            sha256sum "$apk"
+          done
 
-      - name: Upload APK
+      - name: Upload verified APK artifacts
         uses: actions/upload-artifact@v4
         with:
           name: AxeL-Beatss-Android-APK
